@@ -7,30 +7,46 @@ Ecephys:
     - name: unit_quality
       description: The quality metric for each unit.
     - name: unit_quality_post_sorting
-      description: The quality of the unit after sorting.
+      description: >-
+        The quality of the spike sorting, rated by the experimenter after sorting
+        (the 'Quality (post-sorting)' column of the DataList spreadsheet of the lab):
+        'excellent' (A), 'good' (B) or 'not single-unit' (C, not good enough to be called a single unit).
+        'changed to X from Y based on post-sorting quality' is a rating that was revised from Y to X.
+        'no quality' is a unit without a rating.
+        The other values are codes of the lab that the source data does not explain, they are kept as they are.
+    - name: recording_site_unit_id
+      description: >-
+        The same value in several sessions marks units that were recorded on the same day, from the same channel,
+        at the same depth and with the same sort label. The analysis code of the lab combines such units
+        as one neuron recorded over several sessions. The value is the first letter of the subject, the date,
+        the channel, the depth relative to the chamber center and the sort label.
+        A unit on a channel without a depth has the number of the session in place of the depth.
     - name: good_period
       description: The period when the spike waveforms had good isolation.
     - name: channel_ids
       description: The electrode channel ids for each unit.
     - name: sort_label
-      description: The sorting label for each unit.
+      description: >-
+        The letter of the unit on its channel in the Plexon Offline Sorter (a for the first unit of the channel,
+        b for the second). The 'Sort' column of the DataList spreadsheet of the lab numbers them instead (1 for a).
+        In the table of all the sorted units, 'unsorted' is the spikes of the channel that were not assigned to a unit.
     - name: location
       description: The brain region for each unit.
   Electrodes:
     - name: chamber_type
       description: The type of the chamber (either Sagittal or Coronal).
     - name: chamber_x
-      description: The medio-lateral coordinate relative to the chamber center, lateral positive, in millimeters.
+      description: The medio-lateral coordinate relative to the chamber center, lateral negative and medial positive, in millimeters.
     - name: chamber_y
-      description: The antero-posterior coordinate relative to the chamber center, posterior negative, in millimeters.
+      description: The antero-posterior coordinate relative to the chamber center, posterior negative and anterior positive, in millimeters.
     - name: chamber_z
-      description: The dorso-ventral coordinate relative to the chamber center, ventral positive, in millimeters.
+      description: The depth relative to the chamber center, ventral positive, in millimeters.
     - name: acx_x
-      description: Medio-lateral coordinate relative to the anterior commissure crossing, lateral positive, in millimeters.
+      description: Medio-lateral coordinate relative to the anterior commissure crossing, lateral negative and medial positive, in millimeters.
     - name: acx_y
-      description: Antero-posterior coordinate relative to the anterior commissure crossing, posterior negative, in millimeters.
+      description: Antero-posterior coordinate relative to the anterior commissure crossing, posterior negative and anterior positive, in millimeters.
     - name: acx_z
-      description: Dorso-ventral coordinate relative to the anterior commissure crossing, ventral positive, in millimeters.
+      description: Dorso-ventral coordinate relative to the anterior commissure crossing, ventral negative and dorsal positive, in millimeters.
     - name: offset_to_uV
       description: The offset to apply to the traces to convert to microvolts.
     - name: gain_to_uV
