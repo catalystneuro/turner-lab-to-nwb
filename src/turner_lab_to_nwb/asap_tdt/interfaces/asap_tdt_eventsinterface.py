@@ -1,4 +1,3 @@
-from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Optional
 
@@ -7,6 +6,8 @@ from neuroconv import BaseDataInterface
 from neuroconv.utils import FilePathType, DeepDict
 from pymatreader import read_mat
 from pynwb import NWBFile
+
+from turner_lab_to_nwb.asap_tdt.utils import EVENTS_FILE_VARIABLES, get_session_start_time
 
 
 class ASAPTdtEventsInterface(BaseDataInterface):
@@ -25,22 +26,18 @@ class ASAPTdtEventsInterface(BaseDataInterface):
         assert file_path.exists(), f"File {file_path} does not exist."
         self.file_path = file_path
         self.verbose = verbose
-        self._events_data = read_mat(filename=str(self.file_path))
+        self._events_data = read_mat(filename=str(self.file_path), variable_names=EVENTS_FILE_VARIABLES)
 
     def get_metadata(self) -> DeepDict:
         metadata = super().get_metadata()
 
-        # Convert “TankSummary.CollectDate” as the days from Jan/1/1900 to datetime timestamp
-        start_date = datetime(1900, 1, 1)
         assert (
             "Tanksummary" in self._events_data
         ), "The 'Tanksummary' structure is not in the file. The start time of the session cannot be determined."
         assert (
             "CollectDate" in self._events_data["Tanksummary"]
         ), "The 'CollectDate' field is not in the 'Tanksummary' structure. The start time of the session cannot be determined."
-        days_from_start_date = self._events_data["Tanksummary"]["CollectDate"]
-        days_timedelta = timedelta(days=days_from_start_date)
-        session_start_time = start_date + days_timedelta
+        session_start_time = get_session_start_time(collect_date=self._events_data["Tanksummary"]["CollectDate"])
         metadata["NWBFile"].update(session_start_time=session_start_time)
 
         metadata["StimulationEvents"] = dict(
@@ -87,7 +84,7 @@ class ASAPTdtEventsInterface(BaseDataInterface):
             cue_onset="cue_onset_time",
         )
         events_description_mapping = dict(
-            erroron="The times of the error onset.",
+            erroron="The times of the error onset, NaN for the trials without an error. A session without this column had no trial with an error.",
             rewardon="The times of the reward onset.",
             rewardoff="The times of the reward offset.",
             mvt_onset="The times of the hand sensor at the home-position off (= onset of the movement).",
@@ -97,8 +94,14 @@ class ASAPTdtEventsInterface(BaseDataInterface):
             cue_onset="The times of the target and go-cue instruction (reach target and go-cue were instructed simulatneously in this task).",
         )
 
+        # Some sessions do not have the end of the movement, only the times of the two target sensors.
+        # "SimplifyEvents_TDT.m" of the lab defines the end of the movement as the later of the two.
+        if "mvt_end" not in events and "TargLon" in events and "TargRon" in events:
+            events["mvt_end"] = np.fmax(events["TargLon"], events["TargRon"])
+
         for event_name, mapped_event_name in event_names_mapping.items():
             # if event is missing or event type contains only NaNs, skip it
+            # (only NaNs for the error onset means that no trial of the session had an error)
             if event_name not in events or np.isnan(events[event_name]).all():
                 continue
             nwbfile.add_trial_column(

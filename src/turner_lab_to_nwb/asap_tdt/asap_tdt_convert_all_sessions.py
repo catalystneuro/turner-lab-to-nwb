@@ -9,7 +9,7 @@ from nwbinspector.inspector_tools import save_report, format_messages
 from tqdm import tqdm
 
 from turner_lab_to_nwb.asap_tdt.asap_tdt_convert_session import session_to_nwb
-from turner_lab_to_nwb.asap_tdt.utils import load_session_metadata
+from turner_lab_to_nwb.asap_tdt.utils import load_session_metadata, load_units_metadata
 
 warnings.filterwarnings("ignore", "Could not identify sev files for channels")
 warnings.filterwarnings(
@@ -53,6 +53,8 @@ def convert_sessions(
     target_name_mapping = {1: "Left", 3: "Right"}
 
     sessions_metadata = load_session_metadata(data_list_file_path)
+    # The rows of the units, used for the sorting quality of the units that do not have it in the events file
+    units_metadata = load_units_metadata(data_list_file_path)
     # filter the sessions based on the target
     if gpi_only:
         sessions_metadata = sessions_metadata[sessions_metadata["Target"].eq("GPi")]
@@ -119,6 +121,7 @@ def convert_sessions(
             session_id=session_id,
             session_metadata=session_metadata,
             events_file_path=events_file_path,
+            units_metadata=units_metadata[units_metadata["Filename"] == session_id],
             gpi_only=gpi_only,
             flt_file_path=flt_file_paths,
             plexon_file_path=plexon_file_paths,

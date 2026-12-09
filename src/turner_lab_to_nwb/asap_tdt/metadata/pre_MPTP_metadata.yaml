@@ -3,6 +3,7 @@
 NWBFile:
   keywords: [extracellular electrophysiology, single-unit activity, globus pallidus-internus, ventrolateral anterior nucleus, primary motor cortex, reaching task, macaque]
   related_publications:
+    - https://doi.org/10.1371/journal.pbio.3000829
     - https://doi.org/10.1101/546598
   institution: University of Pittsburgh
   lab: Turner
