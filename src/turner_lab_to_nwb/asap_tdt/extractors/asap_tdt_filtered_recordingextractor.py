@@ -26,7 +26,9 @@ class ASAPTdtFilteredRecordingExtractor(BaseRecording):
         file_path = Path(file_path)
         assert file_path.exists(), f"The file {file_path} does not exist."
 
-        fft_data = read_mat(file_path)
+        # The file also has the stimulation artifact compensated data ("cmp_cont"), which is not used
+        # and cannot be read in some of the files.
+        fft_data = read_mat(file_path, variable_names=["hp_cont", "samplerate"])
         assert "samplerate" in fft_data, f"The file {file_path} does not contain a 'samplerate' key."
         assert "hp_cont" in fft_data, f"The file {file_path} does not contain a 'hp_cont' key."
 

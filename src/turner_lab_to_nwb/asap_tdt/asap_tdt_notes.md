@@ -75,15 +75,42 @@ The events data is stored in `.mat` files (in a structure called `events`).
 | trialnum     | The identifier of the trial |
 | starttime    | The start time of the trial (sec) |
 | endtime      | The end time of the trial (sec) |
-| erroron      | The time of the error onset |
+| erroron      | The time of the error onset (NaN for the trials without an error). The column is not written for a session where no trial had an error. |
 | target       | The identifier of the target (1:left or 3:right in this task) |
 | rewardon     | The time of the reward onset |
 | rewardoff    | The time of the reward off |
 | mvt_onset    | The time of the hand sensor at the home-position off (= onset of the movement) |
-| mvt_end      | The time of the hand sensor at the reach target on (= end of the movement) |
+| mvt_end      | The time of the hand sensor at the reach target on (= end of the movement). Some sessions of "Gaia" do not have this field, for these it is computed as in `SimplifyEvents_TDT.m` of the lab, the later of the times of the two target sensors (`TargLon` and `TargRon`). |
 | return_onset | The time of the hand sensor at the reach target off (= onset of the return movement) |
 | return_end   | The time of the hand sensor at the home-position on (= end of the return movement) |
 | cue_onset    | The time of the target and go-cue instruction (reach target and go-cue were instructed simultaneously in this task) |
+
+## Units data
+
+The curated units are stored in the events `.mat` files (in a structure called `units`) and are written to the units table of the NWB file.
+
+| Field      | Column in NWB             | Description   |
+|------------|---------------------------|---------------|
+| uname      | unit_name                 | The name of the unit in the Plexon Offline Sorter (e.g. `sig001a`). The sorter numbers the units from the first channel of each probe, so the channel is added to the names that are used more than once in a session (e.g. `sig001a-1` and `sig001a-17`). |
+| chan       | channel_ids               | The channel of the unit. |
+| sort       | sort_label                | The letter of the unit on its channel (`a` for the first unit). The files that number the units (1, 2) are converted to letters. |
+| brain_area | location                  | The brain area of the unit, with the spelling of the DataList spreadsheet (e.g. `GPI` is written as `GPi`). |
+| sort_qual  | unit_quality_post_sorting | The quality of the spike sorting: `excellent` (A), `good` (B) or `not single-unit` (C). A rating that was revised (e.g. `B -> C`) is written as `changed to not single-unit from good based on post-sorting quality`. The other codes (e.g. `F`, `M`) are not explained in the source data and are kept as they are. |
+| ts         | spike_times               | The spike times of the unit (sec). |
+
+The files that do not have the brain area or the sorting quality of the units take them from the rows of the session in the DataList spreadsheet.
+
+All the sorted units of the `.plx` files are written to a second units table in the "ecephys" processing module,
+with the channel and the sort label of each unit (`unsorted` is the spikes of a channel that were not assigned to a unit),
+so they can be matched to the curated units and to the DataList spreadsheet.
+
+The `recording_site_unit_id` column is built from the date, the channel, the depth of the channel in the DataList spreadsheet and the sort label of the unit (e.g. `I-160623-ch4-43.55mm-b`).
+The analysis code of the lab (`select_units.m`) combines the units that share these as one neuron recorded over several sessions,
+so the units with the same `recording_site_unit_id` in different NWB files can be combined in the same way.
+
+## Session start time
+
+The start time of the session is `Tanksummary.CollectDate` of the events `.mat` file, an OLE Automation date (the number of days since 1899-12-30), in the time zone of Pittsburgh.
 
 ## Subject metadata
 
@@ -113,6 +140,7 @@ Required Parameters:
 
 Optional Parameters:
 
+- "`units_metadata`" : The `pandas.DataFrame` object that contains the rows of the session in the DataList spreadsheet, one for each unit. Used for the sorting quality of the units that do not have it in the events file.
 - "`flt_file_path`" :  The path to the high-pass filtered data (.mat).
 - "`plexon_file_path`" : The path to the Plexon file (.plx).
 - "`target_name_mapping`" : A dictionary mapping the task target identifiers to more descriptive names, e.g. 1: "Left", 3: "Right".

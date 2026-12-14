@@ -1,7 +1,10 @@
+import numpy as np
 from neuroconv.datainterfaces.ecephys.basesortingextractorinterface import BaseSortingExtractorInterface
 from neuroconv.utils import FilePathType
 from spikeinterface import UnitsSelectionSorting
 from spikeinterface.extractors import PlexonSortingExtractor
+
+from turner_lab_to_nwb.asap_tdt.utils.units import SORT_LETTERS
 
 
 class ASAPTdtPlexonSortingInterface(BaseSortingExtractorInterface):
@@ -57,4 +60,18 @@ class ASAPTdtPlexonSortingInterface(BaseSortingExtractorInterface):
             # SpikeInterface refers to this as 'brain_area', NeuroConv remaps to 'location'
             key="location",
             values=brain_area_units,
+        )
+
+        # The identifier of a Plexon unit is the Plexon channel and the number of the unit on it (e.g. "ch1#2"),
+        # 0 is the unsorted spikes of the channel, 1 is the unit "a", 2 is the unit "b".
+        channel_name_to_channel_id = dict(zip(plexon_channel_names, np.array(channel_metadata["Chan#"]).astype(int)))
+        kept_spike_channels = [chan for chan in plexon_header["spike_channels"] if chan[0] in channel_names]
+        unit_numbers = [int(chan[1].split("#")[1]) for chan in kept_spike_channels]
+        self.sorting_extractor.set_property(
+            key="channel_ids",
+            values=[channel_name_to_channel_id[chan[0]] for chan in kept_spike_channels],
+        )
+        self.sorting_extractor.set_property(
+            key="sort_label",
+            values=[SORT_LETTERS[number - 1] if number > 0 else "unsorted" for number in unit_numbers],
         )

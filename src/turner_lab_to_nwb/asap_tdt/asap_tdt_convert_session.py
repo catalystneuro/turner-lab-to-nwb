@@ -18,7 +18,7 @@ from turner_lab_to_nwb.asap_tdt.interfaces import (
     ASAPTdtMultiFileFilteredRecordingInterface,
 )
 
-from turner_lab_to_nwb.asap_tdt.utils import load_units_dataframe
+from turner_lab_to_nwb.asap_tdt.utils import EVENTS_FILE_VARIABLES, load_units_dataframe
 
 
 def session_to_nwb(
@@ -28,6 +28,7 @@ def session_to_nwb(
     session_id: str,
     session_metadata: pd.DataFrame,
     events_file_path: FilePathType,
+    units_metadata: Optional[pd.DataFrame] = None,
     gpi_only: bool = False,
     flt_file_path: Optional[FilePathType] = None,
     plexon_file_path: Optional[FilePathType] = None,
@@ -40,6 +41,8 @@ def session_to_nwb(
     conversion_options = dict()
 
     channel_metadata = session_metadata.to_dict(orient="list")
+    if units_metadata is not None:
+        units_metadata = units_metadata.to_dict(orient="list")
 
     # Temporary until TDT files are fixed that have missing "StoreName" header key error.
     try:
@@ -61,10 +64,10 @@ def session_to_nwb(
 
     # Check 'units' structure in the events file
     # Sometimes the events file does not contain the 'units' structure, so we need to check if it exists
-    events_mat = read_mat(events_file_path)
+    events_mat = read_mat(events_file_path, variable_names=EVENTS_FILE_VARIABLES)
     has_units = False
     if "units" in events_mat:
-        units_df = load_units_dataframe(mat=events_mat)
+        units_df = load_units_dataframe(mat=events_mat, channel_metadata=channel_metadata)
         # check in advance if the units are empty
         if gpi_only:
             units_df = units_df[units_df["brain_area"].eq("GPi")]
@@ -72,14 +75,23 @@ def session_to_nwb(
 
     # Add Curated Sorting
     if has_units:
-        curated_sorting_interface = ASAPTdtSortingInterface(file_path=events_file_path, gpi_only=gpi_only)
-        data_interfaces.update(CuratedSorting=curated_sorting_interface)
-        conversion_options.update(
-            CuratedSorting=dict(
-                stub_test=stub_test,
-                units_description="The curated single-units from the Plexon Offline Sorter v3, selected based on the quality of spike sorting.",
+        try:
+            curated_sorting_interface = ASAPTdtSortingInterface(
+                file_path=events_file_path,
+                gpi_only=gpi_only,
+                channel_metadata=channel_metadata,
+                units_metadata=units_metadata,
             )
-        )
+            data_interfaces.update(CuratedSorting=curated_sorting_interface)
+            conversion_options.update(
+                CuratedSorting=dict(
+                    stub_test=stub_test,
+                    units_description="The curated single-units from the Plexon Offline Sorter v3, selected based on the quality of spike sorting.",
+                )
+            )
+        except ValueError as e:
+            # None of the units of the events file is on a channel of this session
+            print(f"Error in curated sorting interface for session {events_file_path}: {e}")
 
     # Add Filtered Recording
     if flt_file_path is not None:
@@ -195,7 +207,8 @@ def session_to_nwb(
     metadata = converter.get_metadata()
     # For data provenance we can add the time zone information to the conversion if missing
     session_start_time = metadata["NWBFile"]["session_start_time"]
-    tzinfo = tz.gettz("US/Pacific")
+    # The recordings were made at the University of Pittsburgh
+    tzinfo = tz.gettz("US/Eastern")
 
     # Add tag to the session_id
     tag = "pre_MPTP" if "pre_MPTP" in Path(tdt_tank_file_path).parts else "post_MPTP"
